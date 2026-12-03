@@ -33,6 +33,10 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>La cámara permite fotografiar un estacionamiento para su publicación.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>El micrófono permite dictarle al asistente qué estacionamiento necesitas.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>El reconocimiento de voz convierte tu dictado en texto para el asistente.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>ParkLink usa tu ubicación mientras utilizas la aplicación para buscar estacionamientos cercanos.</string>
 	<key>UIApplicationSceneManifest</key>
@@ -58,10 +62,6 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

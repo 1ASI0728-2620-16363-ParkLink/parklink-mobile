@@ -7,8 +7,9 @@ import 'package:uuid/uuid.dart';
 import '../../domain/models/parking_space.dart';
 
 class ParkingApiException implements Exception {
-  ParkingApiException(this.message);
+  ParkingApiException(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
   @override
   String toString() => message;
 }
@@ -73,6 +74,7 @@ class ParkingRepository extends ChangeNotifier {
           data is Map
               ? '${data['message']}'
               : 'No se pudo completar la operación.',
+          statusCode: response.statusCode,
         );
       }
       return data;

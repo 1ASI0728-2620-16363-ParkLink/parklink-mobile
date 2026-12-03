@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -40,6 +41,9 @@ class ParkLinkApp extends StatelessWidget {
     builder: (context, _) => MaterialApp(
       title: 'ParkLink',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('es', 'PE'),
+      supportedLocales: const [Locale('es', 'PE'), Locale('es'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: buildAppTheme(),
       home: repository.authenticated
           ? ParkingShell(repository: repository)
@@ -148,8 +152,31 @@ class ParkingShell extends StatefulWidget {
   State<ParkingShell> createState() => _ParkingShellState();
 }
 
+/// Opens the payment/confirmation screen used by every booking path (manual
+/// and Copilot), so both users land on the exact same UI.
+Future<void> openReservationPayment(
+  BuildContext context, {
+  required ParkingRepository repository,
+  required Map<String, dynamic> reservation,
+  ParkingSpace? space,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => Scaffold(
+      appBar: AppBar(title: const Text('Confirmar pago')),
+      body: SafeArea(
+        top: false,
+        child: PaymentSheet(
+          repository: repository,
+          reservation: reservation,
+          space: space,
+        ),
+      ),
+    ),
+  ),
+);
+
 class _ParkingShellState extends State<ParkingShell>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final ParkingViewModel vm;
   late final CopilotViewModel copilot;
   bool _copilotOpen = false;
@@ -169,12 +196,24 @@ class _ParkingShellState extends State<ParkingShell>
       duration: const Duration(milliseconds: 180),
       value: 1,
     );
+    WidgetsBinding.instance.addObserver(this);
     unawaited(vm.search());
+    unawaited(reloadReservations());
     unawaited(mapThemeController.load());
   }
 
+  /// Returning from an external checkout (or any background trip) must not
+  /// require restarting the app to see the reservation's real state.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(reloadReservations());
+  }
+
+  Future<void> reloadReservations() => vm.load('/reservations/mine');
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     vm.dispose();
     copilot.dispose();
     map.dispose();
@@ -185,17 +224,52 @@ class _ParkingShellState extends State<ParkingShell>
   Future<void> openCopilot() async {
     if (_copilotOpen || _searchOpen || _locating || !mounted) return;
     _copilotOpen = true;
-    copilot.latitude = vm.latitude;
-    copilot.longitude = vm.longitude;
+    // "Cerca" means near the user: prefer the device position, fall back to
+    // the map centre. GPS is resolved in the background so the sheet opens
+    // instantly; it never prompts for permission here.
+    final known = userLocation;
+    copilot.latitude = known?.latitude ?? vm.latitude;
+    copilot.longitude = known?.longitude ?? vm.longitude;
+    if (known == null) {
+      unawaited(
+        location
+            .current()
+            .then((point) {
+              if (!mounted) return;
+              setState(() => userLocation = point);
+              copilot.latitude = point.latitude;
+              copilot.longitude = point.longitude;
+            })
+            .catchError((Object _) {}),
+      );
+    }
     try {
-      final selected = await showAppBottomSheet<ParkingSpace>(
+      final selected = await showAppBottomSheet<CopilotReservation>(
         context: context,
         builder: (_) => CopilotSheet(viewModel: copilot),
       );
-      if (selected != null && mounted) await booking(selected);
+      if (!mounted) return;
+      if (selected != null) {
+        await openReservationPayment(
+          context,
+          repository: widget.repository,
+          reservation: selected.reservation,
+          space: selected.space ?? spaceById(selected.reservation),
+        );
+      }
     } finally {
       _copilotOpen = false;
+      // Copilot may have created, paid or cancelled reservations.
+      if (mounted) unawaited(reloadReservations());
     }
+  }
+
+  ParkingSpace? spaceById(Map<String, dynamic> reservation) {
+    final id = reservation['space_id'] ?? reservation['spaceId'];
+    for (final space in vm.spaces) {
+      if (space.id == id) return space;
+    }
+    return null;
   }
 
   Future<void> refresh() async {
@@ -203,7 +277,7 @@ class _ParkingShellState extends State<ParkingShell>
       await vm.search();
     }
     if (index == 1) {
-      await vm.load('/reservations/mine');
+      await reloadReservations();
     }
   }
 
@@ -540,7 +614,8 @@ class _ParkingShellState extends State<ParkingShell>
         initialEnd: end,
       ),
     );
-    if (mounted) await refresh();
+    if (!mounted) return;
+    await Future.wait([refresh(), if (index != 1) reloadReservations()]);
   }
 
   int group(Map<String, dynamic> r) {
@@ -721,7 +796,7 @@ class _ParkingShellState extends State<ParkingShell>
       builder: (_) =>
           PaymentSheet(repository: widget.repository, reservation: r),
     );
-    await refresh();
+    if (mounted) await reloadReservations();
   }
 
   Future<void> editSpace([Map<String, dynamic>? space]) =>
@@ -1072,20 +1147,11 @@ class _BookingSheetState extends State<BookingSheet> {
                         'supplyRevision': widget.space.revision,
                       });
                       if (!context.mounted) return;
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => Scaffold(
-                            appBar: AppBar(title: const Text('Confirmar pago')),
-                            body: SafeArea(
-                              top: false,
-                              child: PaymentSheet(
-                                repository: widget.repository,
-                                reservation: hold,
-                                space: widget.space,
-                              ),
-                            ),
-                          ),
-                        ),
+                      await openReservationPayment(
+                        context,
+                        repository: widget.repository,
+                        reservation: hold,
+                        space: widget.space,
                       );
                       if (context.mounted) Navigator.pop(context);
                     } on ParkingApiException catch (e) {
@@ -1127,10 +1193,49 @@ class PaymentSheet extends StatefulWidget {
   State<PaymentSheet> createState() => _PaymentSheetState();
 }
 
-class _PaymentSheetState extends State<PaymentSheet> {
+class _PaymentSheetState extends State<PaymentSheet>
+    with WidgetsBindingObserver {
   late Map<String, dynamic> reservation = widget.reservation;
   bool busy = false;
   String? message;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// After the external checkout returns, show the real status immediately.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed ||
+        reservation['status'] != 'PENDING_PAYMENT' ||
+        reservation['id'] == null) {
+      return;
+    }
+    unawaited(_reloadStatus());
+  }
+
+  Future<void> _reloadStatus() async {
+    try {
+      final current =
+          await widget.repository.request(
+                'GET',
+                '/reservations/${reservation['id']}',
+              )
+              as Map<String, dynamic>;
+      if (mounted) setState(() => reservation = current);
+    } on Object {
+      // Keep the last known state; the user can still tap "Consultar estado".
+    }
+  }
+
   @override
   Widget build(BuildContext context) => reservation['status'] == 'CONFIRMED'
       ? _confirmed(context)

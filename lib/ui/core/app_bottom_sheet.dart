@@ -23,8 +23,7 @@ Future<T?> showAppBottomSheet<T>({
             duration: Duration(milliseconds: 240),
             reverseDuration: Duration(milliseconds: 180),
           ),
-    builder: (context) => Theme(
-      data: buildAppSheetTheme(),
+    builder: (context) => AppSheetTheme(
       child: SafeArea(
         top: false,
         child: Padding(
@@ -36,6 +35,28 @@ Future<T?> showAppBottomSheet<T>({
       ),
     ),
   );
+}
+
+/// Applies the light sheet theme AND resets the inherited text default.
+///
+/// The modal's Material is created with the dark app theme, so its
+/// DefaultTextStyle stays white. Swapping only [Theme] leaves any
+/// Text without an explicit color rendering white on the white sheet.
+class AppSheetTheme extends StatelessWidget {
+  const AppSheetTheme({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = buildAppSheetTheme();
+    return Theme(
+      data: theme,
+      child: DefaultTextStyle.merge(
+        style: theme.textTheme.bodyMedium!.copyWith(color: appBlack),
+        child: child,
+      ),
+    );
+  }
 }
 
 ThemeData buildAppSheetTheme() {

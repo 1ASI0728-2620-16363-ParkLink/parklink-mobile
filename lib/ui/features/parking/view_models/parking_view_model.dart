@@ -67,7 +67,7 @@ class ParkingViewModel extends ChangeNotifier {
 
   Future<void> load(String path) async {
     final generation = ++_recordsGeneration;
-    records = [];
+    // Keep the current rows while refreshing so the list does not flash empty.
     busy = true;
     error = null;
     _notify();

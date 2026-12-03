@@ -36,12 +36,12 @@ void main() {
     expect(paths, ['/copilot/chat']); expect(vm.entries.length, 2); expect(vm.error, isNull);
     expect(vm.completedConfirmations, isEmpty); vm.dispose();
   });
-  testWidgets('Copilot sheet reports unavailable OpenCode and keeps a visible close action', (tester) async {
+  testWidgets('Copilot sheet reports LINK availability and keeps a visible close action', (tester) async {
     final repo = ParkingRepository(client: MockClient((request) async => http.Response(jsonEncode({'runtimeReady': true, 'inferenceEnabled': false}), 200)));
     final vm = CopilotViewModel(repo);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: CopilotSheet(viewModel: vm)))); await tester.pumpAndSettle();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: CopilotSheet(viewModel: vm, autoListen: false)))); await tester.pump(); await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Copilot'), findsOneWidget); expect(find.byTooltip('Cerrar asistente'), findsOneWidget);
-    expect(find.text('OpenCode no disponible en este momento'), findsOneWidget); expect(tester.takeException(), isNull);
+    expect(find.text('LINK no disponible en este momento'), findsOneWidget); expect(tester.takeException(), isNull);
     vm.dispose();
   });
 }

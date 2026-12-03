@@ -339,31 +339,40 @@ class _ParkingMapState extends State<ParkingMap> {
             size: 64,
           ),
         ),
-        // Attribution stays visible above the floating dock, never behind a toggle.
+        // OSM's licence requires attribution; a compact info toggle keeps it
+        // reachable (as OSM's attribution guidelines allow on mobile) without
+        // covering the map.
         Positioned(
-          left: 16,
-          right: 96,
-          bottom: bottom,
-          child: Align(
-            alignment: Alignment.bottomLeft,
-            child: TextButton(
-              onPressed: () => launchUrl(
-                Uri.parse('https://www.openstreetmap.org/copyright'),
-                mode: LaunchMode.externalApplication,
-              ),
-              style: TextButton.styleFrom(
-                backgroundColor: appWhite,
-                foregroundColor: appBlack,
-                minimumSize: const Size(48, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+          left: 12,
+          bottom: bottom + 8,
+          child: Semantics(
+            button: true,
+            label: 'Atribución del mapa',
+            child: Material(
+              color: appWhite.withValues(alpha: .72),
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () {
+                  final messenger = ScaffoldMessenger.of(context);
+                  messenger.hideCurrentSnackBar();
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: const Text('© OpenStreetMap contributors'),
+                      action: SnackBarAction(
+                        label: 'Licencia',
+                        onPressed: () => launchUrl(
+                          Uri.parse('https://www.openstreetmap.org/copyright'),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Icon(Icons.info_outline, size: 16, color: appBlack),
                 ),
-              ),
-              child: const Text(
-                '© OpenStreetMap contributors',
-                style: TextStyle(fontSize: 11),
-                textAlign: TextAlign.center,
               ),
             ),
           ),

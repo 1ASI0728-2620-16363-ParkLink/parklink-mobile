@@ -191,10 +191,13 @@ class ParkingPhoto extends StatelessWidget {
               size: 28,
             ),
             SizedBox(height: 8),
-            Text(
-              'Sin foto',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF5C6464), fontSize: 12),
+            Flexible(
+              child: Text(
+                'Sin foto',
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Color(0xFF5C6464), fontSize: 12),
+              ),
             ),
           ],
         ),
